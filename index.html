@@ -1,0 +1,1998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Backtest Journal — Nifty Phases (Cloud Sync)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #f4f1eb;
+  --surface: #ffffff;
+  --surface2: #ede9e0;
+  --border: #d6cfc0;
+  --text: #1a1714;
+  --text-dim: #7a7264;
+  --bull: #1a6b3c;
+  --bull-bg: #e8f5ee;
+  --bull-border: #a8d5b8;
+  --bear: #8b1a1a;
+  --bear-bg: #fdf0f0;
+  --bear-border: #e8b0b0;
+  --side: #4a4a1a;
+  --side-bg: #f5f5e0;
+  --side-border: #d0d090;
+  --accent: #c17f24;
+  --mono: 'DM Mono', monospace;
+  --display: 'Syne', sans-serif;
+  --radius: 6px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--display);
+  min-height: 100vh;
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23c4b99a' fill-opacity='0.15'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* ── LAYOUT ── */
+.app { display: flex; min-height: 100vh; }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 280px;
+  min-width: 280px;
+  background: var(--text);
+  color: #f4f1eb;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.sidebar-header {
+  padding: 28px 20px 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+
+.sidebar-logo {
+  font-size: 11px;
+  font-family: var(--mono);
+  letter-spacing: 3px;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.sidebar-title {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #f4f1eb;
+}
+
+.sidebar-sub {
+  font-size: 11px;
+  font-family: var(--mono);
+  color: rgba(244,241,235,0.4);
+  margin-top: 4px;
+}
+
+.sidebar-section {
+  padding: 14px 20px 6px;
+  font-size: 10px;
+  font-family: var(--mono);
+  letter-spacing: 2px;
+  color: rgba(244,241,235,0.3);
+  text-transform: uppercase;
+}
+
+.phase-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  cursor: pointer;
+  transition: background 0.15s;
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+  color: rgba(244,241,235,0.75);
+  font-family: var(--display);
+  font-size: 13px;
+}
+
+.phase-btn:hover { background: rgba(255,255,255,0.06); }
+.phase-btn.active { background: rgba(193,127,36,0.2); color: #f4f1eb; }
+
+.phase-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-bull { background: #4caf7d; }
+.dot-bear { background: #e05c5c; }
+.dot-side { background: #c8c84a; }
+
+.phase-info { flex: 1; min-width: 0; }
+.phase-name { font-weight: 600; font-size: 13px; }
+.phase-dates { font-size: 10px; font-family: var(--mono); opacity: 0.5; margin-top: 1px; }
+
+.phase-tag {
+  font-size: 9px;
+  font-family: var(--mono);
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 500;
+}
+.tag-bull { background: rgba(76,175,125,0.2); color: #4caf7d; }
+.tag-bear { background: rgba(224,92,92,0.2); color: #e05c5c; }
+.tag-side { background: rgba(200,200,74,0.15); color: #c8c84a; }
+
+.add-phase-btn {
+  margin: 16px 20px;
+  padding: 10px;
+  border: 1px dashed rgba(255,255,255,0.2);
+  border-radius: var(--radius);
+  background: none;
+  color: rgba(244,241,235,0.4);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 1px;
+  text-align: center;
+}
+.add-phase-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── MAIN ── */
+.main { flex: 1; padding: 40px 36px; overflow-y: auto; }
+
+.main-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 32px;
+  gap: 20px;
+}
+
+.phase-title-wrap {}
+.phase-eyebrow {
+  font-size: 11px;
+  font-family: var(--mono);
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.phase-main-title {
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.1;
+}
+
+.phase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-family: var(--mono);
+  font-weight: 500;
+  margin-top: 10px;
+}
+.badge-bull { background: var(--bull-bg); color: var(--bull); border: 1px solid var(--bull-border); }
+.badge-bear { background: var(--bear-bg); color: var(--bear); border: 1px solid var(--bear-border); }
+.badge-side { background: var(--side-bg); color: var(--side); border: 1px solid var(--side-border); }
+
+.stats-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 20px;
+  min-width: 120px;
+  flex: 1;
+}
+.stat-label { font-size: 10px; font-family: var(--mono); color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+.stat-value { font-size: 22px; font-weight: 700; color: var(--text); }
+.stat-value.green { color: var(--bull); }
+.stat-value.red   { color: var(--bear); }
+
+/* ── ADD DAY BTN ── */
+.add-day-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--text);
+  color: #f4f1eb;
+  border: none;
+  border-radius: var(--radius);
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+.add-day-btn:hover { opacity: 0.85; }
+
+/* ── DAY CARDS ── */
+.days-list { display: flex; flex-direction: column; gap: 16px; }
+
+.day-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+}
+.day-card:hover { box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+
+.day-card-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+.day-card.open .day-card-header { border-bottom-color: var(--border); }
+
+.day-date {
+  font-size: 15px;
+  font-weight: 700;
+  min-width: 120px;
+}
+
+.day-scenario {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 3px;
+  letter-spacing: 1px;
+}
+.sc-up      { background: var(--bull-bg); color: var(--bull); border: 1px solid var(--bull-border); }
+.sc-down    { background: var(--bear-bg); color: var(--bear); border: 1px solid var(--bear-border); }
+.sc-closeup { background: var(--side-bg); color: var(--side); border: 1px solid var(--side-border); }
+.sc-none    { background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }
+
+.day-trend {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.day-outcome {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: 3px;
+}
+.oc-yes  { background: var(--bull-bg); color: var(--bull); }
+.oc-no   { background: var(--bear-bg); color: var(--bear); }
+.oc-none { color: var(--text-dim); }
+
+.day-chevron {
+  font-size: 10px;
+  color: var(--text-dim);
+  transition: transform 0.2s;
+}
+.day-card.open .day-chevron { transform: rotate(180deg); }
+
+.day-delete-btn {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px;
+  border-radius: 3px;
+  transition: color 0.15s;
+}
+.day-delete-btn:hover { color: var(--bear); }
+
+/* ── DAY BODY ── */
+.day-body { display: none; padding: 20px 18px; }
+.day-card.open .day-body { display: block; }
+
+.fields-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.field-group { display: flex; flex-direction: column; gap: 4px; }
+.field-label {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.field-input, .field-select, .field-textarea {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 7px 10px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text);
+  transition: border-color 0.15s;
+  width: 100%;
+}
+.field-input:focus, .field-select:focus, .field-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.field-textarea { resize: vertical; min-height: 60px; }
+
+.radio-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.radio-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 5px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.15s;
+  color: var(--text-dim);
+  background: var(--surface);
+  user-select: none;
+}
+.radio-pill:hover { border-color: var(--text-dim); }
+.radio-pill.active-up      { border-color: var(--bull); color: var(--bull); background: var(--bull-bg); }
+.radio-pill.active-down    { border-color: var(--bear); color: var(--bear); background: var(--bear-bg); }
+.radio-pill.active-closeup { border-color: var(--side); color: var(--side); background: var(--side-bg); }
+.radio-pill.active-bull    { border-color: var(--bull); color: var(--bull); background: var(--bull-bg); }
+.radio-pill.active-bear    { border-color: var(--bear); color: var(--bear); background: var(--bear-bg); }
+.radio-pill.active-neutral { border-color: var(--side); color: var(--side); background: var(--side-bg); }
+.radio-pill.active-yes     { border-color: var(--bull); color: var(--bull); background: var(--bull-bg); }
+.radio-pill.active-no      { border-color: var(--bear); color: var(--bear); background: var(--bear-bg); }
+.radio-pill.active-bull-trap { border-color: var(--bear); color: var(--bear); background: var(--bear-bg); }
+.radio-pill.active-bear-trap { border-color: var(--side); color: var(--side); background: var(--side-bg); }
+.radio-pill.active-none    { border-color: var(--text-dim); color: var(--text); background: var(--surface2); }
+.radio-pill.active-supported { border-color: var(--bull); color: var(--bull); background: var(--bull-bg); }
+.radio-pill.active-rejected  { border-color: var(--bear); color: var(--bear); background: var(--bear-bg); }
+.radio-pill.active-na        { border-color: var(--text-dim); color: var(--text-dim); background: var(--surface2); }
+
+/* ── IMAGE UPLOAD ── */
+.image-section { margin-top: 16px; }
+.image-section-label {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.image-grid { display: flex; gap: 12px; flex-wrap: wrap; }
+
+.image-thumb {
+  width: 160px;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.image-thumb:hover { transform: scale(1.02); }
+
+.image-add-btn {
+  width: 160px;
+  height: 110px;
+  border: 1.5px dashed var(--border);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--bg);
+  transition: all 0.15s;
+}
+.image-add-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.paste-zone {
+  width: 160px;
+  height: 110px;
+  border: 1.5px dashed #4cc9f0;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  color: #4a8fa8;
+  font-family: var(--mono);
+  font-size: 11px;
+  background: #f0faff;
+  transition: all 0.15s;
+  outline: none;
+}
+.paste-zone:hover, .paste-zone:focus {
+  border-color: #0099cc;
+  background: #e0f4ff;
+  color: #0077aa;
+  box-shadow: 0 0 0 3px rgba(76,201,240,0.2);
+}
+.paste-zone.flash {
+  background: #d0f0d0;
+  border-color: var(--bull);
+  color: var(--bull);
+}
+
+.image-wrap { position: relative; display: inline-block; }
+.image-remove {
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.6);
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-size: 11px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.save-btn {
+  margin-top: 16px;
+  padding: 9px 22px;
+  background: var(--text);
+  color: #f4f1eb;
+  border: none;
+  border-radius: 4px;
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.save-btn:hover { opacity: 0.8; }
+
+/* ── LIGHTBOX ── */
+.lightbox {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.88);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+.lightbox.open { display: flex; }
+.lightbox img { max-width: 90vw; max-height: 88vh; border-radius: 4px; }
+.lightbox-close {
+  position: absolute;
+  top: 20px; right: 24px;
+  color: white;
+  font-size: 28px;
+  cursor: pointer;
+  font-family: var(--mono);
+  background: none;
+  border: none;
+}
+
+/* ── MODAL ── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 900;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 28px;
+  width: 460px;
+  max-width: 95vw;
+  border: 1px solid var(--border);
+}
+.modal h3 { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+
+.modal-fields { display: flex; flex-direction: column; gap: 14px; }
+.modal-field { display: flex; flex-direction: column; gap: 5px; }
+.modal-label { font-size: 11px; font-family: var(--mono); color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+
+.modal-btns { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
+.btn-cancel {
+  padding: 9px 18px;
+  border: 1px solid var(--border);
+  background: none;
+  border-radius: 4px;
+  font-family: var(--display);
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text-dim);
+}
+.btn-save {
+  padding: 9px 22px;
+  background: var(--text);
+  color: #f4f1eb;
+  border: none;
+  border-radius: 4px;
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── EMPTY STATE ── */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-dim);
+}
+.empty-icon { font-size: 40px; margin-bottom: 12px; }
+.empty-title { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.empty-sub { font-size: 13px; font-family: var(--mono); }
+
+/* ── WELCOME ── */
+.welcome {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  height: 100%;
+  min-height: 60vh;
+  text-align: center;
+  color: var(--text-dim);
+  gap: 12px;
+}
+.welcome-title { font-size: 28px; font-weight: 800; color: var(--text); }
+.welcome-sub { font-family: var(--mono); font-size: 13px; }
+
+/* ── EXPORT BTN ── */
+.export-btn {
+  margin-left: auto;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  transition: all 0.15s;
+}
+.export-btn:hover { border-color: var(--text-dim); color: var(--text); }
+
+.divider { height: 1px; background: rgba(255,255,255,0.08); margin: 8px 0; }
+
+/* ── SLIDESHOW LAUNCH BTN ── */
+.slideshow-launch-btn {
+  padding: 8px 18px;
+  background: #1a1714;
+  color: #f4f1eb;
+  border: none;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  letter-spacing: 1px;
+  transition: opacity 0.2s;
+}
+.slideshow-launch-btn:hover { opacity: 0.75; }
+
+/* ── SLIDESHOW OVERLAY ── */
+.slideshow-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: #0d0d0d;
+  z-index: 2000;
+  flex-direction: column;
+}
+.slideshow-overlay.open { display: flex; }
+
+/* Top bar */
+.ss-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 28px;
+  background: #141414;
+  border-bottom: 1px solid #2a2a2a;
+  flex-shrink: 0;
+  gap: 16px;
+}
+.ss-phase-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.ss-day-label {
+  font-size: 18px;
+  font-weight: 800;
+  color: #f4f1eb;
+  font-family: var(--display);
+}
+.ss-counter {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #555;
+  margin-left: auto;
+}
+.ss-close-btn {
+  background: none;
+  border: 1px solid #333;
+  color: #888;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.ss-close-btn:hover { border-color: #888; color: #f4f1eb; }
+
+/* Progress bar */
+.ss-progress-bar {
+  height: 3px;
+  background: #1e1e1e;
+  flex-shrink: 0;
+}
+.ss-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), #e8a84a);
+  transition: width 0.35s ease;
+}
+
+/* Main body */
+.ss-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  gap: 0;
+}
+
+/* Left: params panel */
+.ss-params {
+  width: 340px;
+  min-width: 340px;
+  background: #111;
+  border-right: 1px solid #222;
+  overflow-y: auto;
+  padding: 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ss-section-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #444;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.ss-badge-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.ss-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 4px 12px;
+  border-radius: 3px;
+  letter-spacing: 1px;
+  font-weight: 500;
+}
+.ss-badge-up       { background: rgba(26,107,60,0.25); color: #4caf7d; border: 1px solid rgba(76,175,125,0.3); }
+.ss-badge-down     { background: rgba(139,26,26,0.25); color: #e05c5c; border: 1px solid rgba(224,92,92,0.3); }
+.ss-badge-closeup  { background: rgba(74,74,26,0.25);  color: #c8c84a; border: 1px solid rgba(200,200,74,0.3); }
+.ss-badge-bull     { background: rgba(26,107,60,0.25); color: #4caf7d; border: 1px solid rgba(76,175,125,0.3); }
+.ss-badge-bear     { background: rgba(139,26,26,0.25); color: #e05c5c; border: 1px solid rgba(224,92,92,0.3); }
+.ss-badge-neutral  { background: rgba(74,74,26,0.2);   color: #c8c84a; border: 1px solid rgba(200,200,74,0.3); }
+.ss-badge-win      { background: rgba(26,107,60,0.25); color: #4caf7d; border: 1px solid rgba(76,175,125,0.3); }
+.ss-badge-loss     { background: rgba(139,26,26,0.25); color: #e05c5c; border: 1px solid rgba(224,92,92,0.3); }
+.ss-badge-trap     { background: rgba(180,100,0,0.2);  color: var(--accent); border: 1px solid rgba(193,127,36,0.3); }
+.ss-badge-none     { background: #1a1a1a; color: #555; border: 1px solid #2a2a2a; }
+
+.ss-param-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ss-param-item {
+  background: #181818;
+  border: 1px solid #252525;
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+.ss-param-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: #444;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.ss-param-val {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+}
+.ss-pv-supported { color: #4caf7d; }
+.ss-pv-rejected  { color: #e05c5c; }
+.ss-pv-na        { color: #444; }
+
+.ss-notes-box {
+  background: #181818;
+  border: 1px solid #252525;
+  border-radius: 4px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #aaa;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Right: image area */
+.ss-image-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0a0a0a;
+  position: relative;
+}
+
+.ss-img-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 20px;
+  position: relative;
+}
+
+.ss-img-main img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+  transition: opacity 0.25s ease;
+}
+
+.ss-no-image {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #333;
+  font-family: var(--mono);
+  font-size: 13px;
+  height: 100%;
+}
+.ss-no-image-icon { font-size: 48px; }
+
+/* Image thumbnails strip */
+.ss-thumb-strip {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #111;
+  border-top: 1px solid #1e1e1e;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.ss-thumb {
+  width: 72px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  opacity: 0.5;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.ss-thumb:hover { opacity: 0.8; }
+.ss-thumb.active { border-color: var(--accent); opacity: 1; }
+
+/* Nav arrows */
+.ss-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  background: #141414;
+  border-top: 1px solid #222;
+  flex-shrink: 0;
+  justify-content: center;
+}
+.ss-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px;
+  background: #1e1e1e;
+  border: 1px solid #2e2e2e;
+  color: #aaa;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 1px;
+}
+.ss-nav-btn:hover:not(:disabled) { background: #2e2e2e; border-color: #444; color: #f4f1eb; }
+.ss-nav-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+.ss-nav-hint {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #333;
+  padding: 0 16px;
+}
+
+/* ── SYNC STATUS ── */
+.sync-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px 14px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  margin-top: auto;
+  color: rgba(244,241,235,0.35);
+}
+.sync-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #555;
+  flex-shrink: 0;
+  transition: background 0.3s;
+}
+.sync-dot.syncing { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: pulse 1s infinite; }
+.sync-dot.synced  { background: #4caf7d; box-shadow: 0 0 4px #4caf7d; }
+.sync-dot.error   { background: #e05c5c; box-shadow: 0 0 4px #e05c5c; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── SETUP BANNER ── */
+.setup-banner {
+  background: linear-gradient(135deg, #1a1200, #2a1e00);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin-bottom: 28px;
+}
+.setup-banner h3 { font-size: 15px; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
+.setup-banner p  { font-size: 12px; color: #c8b89a; font-family: var(--mono); line-height: 1.7; margin-bottom: 14px; }
+.setup-input-row { display: flex; gap: 10px; }
+.setup-url-input {
+  flex: 1;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #f4f1eb;
+}
+.setup-url-input:focus { outline: none; border-color: #f4f1eb; }
+.setup-save-btn {
+  padding: 8px 18px;
+  background: var(--accent);
+  color: #1a1714;
+  border: none;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.setup-save-btn:hover { opacity: 0.85; }
+
+/* ── LOADING OVERLAY ── */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(244,241,235,0.92);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  gap: 16px;
+  font-family: var(--mono);
+  color: var(--text-dim);
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+.loading-overlay.visible { display: flex; }
+.loading-spinner {
+  width: 36px; height: 36px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+<!-- LOADING OVERLAY -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
+  <div id="loadingMsg">Connecting to Google Sheets...</div>
+</div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">// Nifty Journal</div>
+      <div class="sidebar-title">Backtest<br>Phases</div>
+      <div class="sidebar-sub">Cloud Sync ☁</div>
+    </div>
+    <div class="sidebar-section">Phases</div>
+    <div id="phaseList"></div>
+    <button class="add-phase-btn" onclick="openAddPhaseModal()">+ Add Phase</button>
+    <div class="sync-bar">
+      <div class="sync-dot" id="syncDot"></div>
+      <span id="syncLabel">NOT CONFIGURED</span>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="mainArea">
+    <div class="welcome">
+      <div class="empty-icon">📊</div>
+      <div class="welcome-title">Select a Phase</div>
+      <div class="welcome-sub">Choose a phase from the sidebar<br>or add a new one to begin logging.</div>
+    </div>
+  </main>
+
+</div>
+
+<!-- SLIDESHOW OVERLAY -->
+<div class="slideshow-overlay" id="slideshowOverlay">
+  <div class="ss-topbar">
+    <div>
+      <div class="ss-phase-label" id="ss-phase-label"></div>
+      <div class="ss-day-label" id="ss-day-label"></div>
+    </div>
+    <div class="ss-counter" id="ss-counter"></div>
+    <button class="ss-close-btn" onclick="closeSlideshow()" title="Close (Esc)">✕</button>
+  </div>
+  <div class="ss-progress-bar">
+    <div class="ss-progress-fill" id="ss-progress-fill"></div>
+  </div>
+  <div class="ss-body">
+    <!-- Params panel -->
+    <div class="ss-params" id="ss-params"></div>
+    <!-- Image area -->
+    <div class="ss-image-area">
+      <div class="ss-img-main" id="ss-img-main"></div>
+      <div class="ss-thumb-strip" id="ss-thumb-strip"></div>
+      <div class="ss-nav">
+        <button class="ss-nav-btn" id="ss-prev-btn" onclick="ssNavigate(-1)">← PREV DAY</button>
+        <span class="ss-nav-hint">or use ← → arrow keys</span>
+        <button class="ss-nav-btn" id="ss-next-btn" onclick="ssNavigate(1)">NEXT DAY →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightboxImg" src="" alt="Chart"/>
+</div>
+
+<!-- ADD PHASE MODAL -->
+<div class="modal-overlay" id="phaseModal">
+  <div class="modal">
+    <h3>Add New Phase</h3>
+    <div class="modal-fields">
+      <div class="modal-field">
+        <div class="modal-label">Phase Name</div>
+        <input class="field-input" id="mPhaseName" placeholder="e.g. PHASE 26"/>
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Date Range</div>
+        <input class="field-input" id="mPhaseDates" placeholder="e.g. 5 JAN - 20 JAN"/>
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Bias</div>
+        <div class="radio-row" id="mPhaseBias">
+          <div class="radio-pill" onclick="selectModalBias('BULLISH',this)">▲ BULLISH</div>
+          <div class="radio-pill" onclick="selectModalBias('BEARISH',this)">▼ BEARISH</div>
+          <div class="radio-pill" onclick="selectModalBias('SIDEWAYS',this)">— SIDEWAYS</div>
+        </div>
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Notes</div>
+        <textarea class="field-input field-textarea" id="mPhaseNotes" placeholder="Optional notes about this phase..."></textarea>
+      </div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closePhaseModal()">Cancel</button>
+      <button class="btn-save" onclick="savePhase()">Save Phase</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────────
+let state = { phases: [], activePhaseId: null };
+let modalBias = '';
+let SCRIPT_URL = localStorage.getItem('nifty_script_url') || '';
+let syncTimer  = null;
+
+// ── PRELOADED PHASES ──────────────────────────────────────────────────────────
+const preloadedPhases = [
+  { name:'PHASE 0',  dates:'31 DEC – 2 JAN',    bias:'BULLISH'  },
+  { name:'PHASE 1',  dates:'3 JAN – 27 JAN',    bias:'BEARISH'  },
+  { name:'PHASE 2',  dates:'27 JAN – 5 FEB',    bias:'BULLISH'  },
+  { name:'PHASE 3',  dates:'5 FEB – 4 MARCH',   bias:'BEARISH'  },
+  { name:'PHASE 4',  dates:'4 MARCH – 25 MARCH',bias:'BULLISH'  },
+  { name:'PHASE 5',  dates:'25 MARCH – 7 APRIL',bias:'BEARISH'  },
+  { name:'PHASE 6',  dates:'7 APRIL – 23 APRIL',bias:'BULLISH'  },
+  { name:'PHASE 7',  dates:'23 APRIL – 9 MAY',  bias:'SIDEWAYS' },
+  { name:'PHASE 8',  dates:'12 MAY – 24 JUNE',  bias:'SIDEWAYS' },
+  { name:'PHASE 9',  dates:'30 JUNE – 8 AUG',   bias:'BEARISH'  },
+  { name:'PHASE 10', dates:'11 AUG – 21 AUG',   bias:'BULLISH'  },
+  { name:'PHASE 11', dates:'21 AUG – 29 AUG',   bias:'BEARISH'  },
+  { name:'PHASE 12', dates:'1 SEPT – 18 SEPT',  bias:'BULLISH'  },
+  { name:'PHASE 13', dates:'18 SEPT – 30 SEPT', bias:'BEARISH'  },
+  { name:'PHASE 14', dates:'30 SEPT – 29 OCT',  bias:'BULLISH'  },
+  { name:'PHASE 15', dates:'29 OCT – 7 NOV',    bias:'BEARISH'  },
+  { name:'PHASE 16', dates:'7 NOV – 20 NOV',    bias:'BULLISH'  },
+  { name:'PHASE 17', dates:'20 NOV – 25 NOV',   bias:'BEARISH'  },
+  { name:'PHASE 18', dates:'26 NOV – 1 DEC',    bias:'BULLISH'  },
+  { name:'PHASE 19', dates:'1 DEC – 3 DEC',     bias:'BEARISH'  },
+  { name:'PHASE 20', dates:'3 DEC – 5 DEC',     bias:'BULLISH'  },
+  { name:'PHASE 21', dates:'5 DEC – 10 DEC',    bias:'BEARISH'  },
+  { name:'PHASE 22', dates:'12 DEC – 18 DEC',   bias:'BEARISH'  },
+  { name:'PHASE 23', dates:'18 DEC – 23 DEC',   bias:'BULLISH'  },
+  { name:'PHASE 24', dates:'23 DEC – 30 DEC',   bias:'BEARISH'  },
+  { name:'PHASE 25', dates:'30 DEC – 5 JAN',    bias:'BULLISH'  },
+];
+
+// ── SYNC STATUS ───────────────────────────────────────────────────────────────
+function setSyncStatus(status, msg) {
+  const dot   = document.getElementById('syncDot');
+  const label = document.getElementById('syncLabel');
+  dot.className   = 'sync-dot ' + status;
+  label.textContent = msg.toUpperCase();
+}
+
+// ── API CALLS — GET for small ops, POST for large data ────────────────────────
+async function apiCall(params) {
+  const url = SCRIPT_URL + '?' + new URLSearchParams(params).toString();
+  const res = await fetch(url, { redirect: 'follow' });
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch(e) { throw new Error('Bad response: ' + text.slice(0, 200)); }
+}
+
+async function apiPost(body) {
+  // Use form-encoded POST (works with Apps Script doPost e.parameter)
+  const form = new URLSearchParams();
+  Object.entries(body).forEach(([k, v]) => {
+    form.append(k, typeof v === 'object' ? JSON.stringify(v) : v);
+  });
+  const res  = await fetch(SCRIPT_URL, {
+    method: 'POST', redirect: 'follow',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString()
+  });
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch(e) { throw new Error('Bad response: ' + text.slice(0, 200)); }
+}
+
+const apiGet = (action, extra={}) => apiCall({ action, ...extra });
+
+// ── LOAD FROM SHEETS ──────────────────────────────────────────────────────────
+async function load() {
+  if (!SCRIPT_URL) {
+    // No URL configured — use preloaded phases with empty days as starter
+    state.phases = preloadedPhases.map((p, i) => ({
+      id: 'phase_' + i,
+      name: p.name, dates: p.dates, bias: p.bias, notes: '', days: []
+    }));
+    setSyncStatus('error', 'Not configured');
+    renderMainSetupBanner();
+    return;
+  }
+
+  showLoading('Loading from Google Sheets...');
+  setSyncStatus('syncing', 'Loading...');
+  try {
+    const data = await apiGet('getAll');
+    if (data.error) throw new Error(data.error);
+    // If sheet is empty (first load), push preloaded phases
+    if (!data.phases || data.phases.length === 0) {
+      state.phases = preloadedPhases.map((p, i) => ({
+        id: 'phase_' + i,
+        name: p.name, dates: p.dates, bias: p.bias, notes: '', days: []
+      }));
+      await apiPost({ action: 'saveAll', data: state });
+    } else {
+      state.phases = data.phases;
+    }
+    if (data.activePhaseId) state.activePhaseId = data.activePhaseId;
+    setSyncStatus('synced', 'Synced ✓');
+  } catch(e) {
+    setSyncStatus('error', 'Error: ' + e.message);
+    // Fallback to preloaded
+    state.phases = preloadedPhases.map((p, i) => ({
+      id: 'phase_' + i,
+      name: p.name, dates: p.dates, bias: p.bias, notes: '', days: []
+    }));
+  }
+  hideLoading();
+}
+
+// ── SAVE TO SHEETS (debounced) ────────────────────────────────────────────────
+function save() {
+  // Always keep a local backup
+  try { localStorage.setItem('nifty_bt_backup', JSON.stringify(state)); } catch(e){}
+  if (!SCRIPT_URL) return;
+  clearTimeout(syncTimer);
+  setSyncStatus('syncing', 'Saving...');
+  syncTimer = setTimeout(async () => {
+    try {
+      // Strip local base64 images before sending — only send {id,url} with proxyUrls
+      const cleanState = {
+        ...state,
+        phases: state.phases.map(ph => ({
+          ...ph,
+          days: ph.days.map(day => ({
+            ...day,
+            images: (day.images||[])
+              .filter(img => typeof img === 'object' && img.url && !img.url.startsWith('data:'))
+              .map(img => ({ id: img.id, url: img.url }))
+          }))
+        }))
+      };
+      await apiPost({ action: 'saveAll', data: JSON.stringify(cleanState) });
+      setSyncStatus('synced', 'Saved ✓');
+    } catch(e) {
+      console.error('Save error:', e);
+      setSyncStatus('error', 'Save failed: ' + e.message);
+    }
+  }, 1500);
+}
+
+// ── SETUP BANNER ──────────────────────────────────────────────────────────────
+function renderMainSetupBanner() {
+  const existing = document.getElementById('mainArea').querySelector('.setup-banner');
+  if (existing) return;
+  const banner = document.createElement('div');
+  banner.className = 'setup-banner';
+  banner.id = 'setupBanner';
+  banner.innerHTML = `
+    <h3>⚡ Connect to Google Sheets</h3>
+    <p>Paste your Apps Script Web App URL below to enable cloud sync.<br>
+    Your data will be saved to Google Sheets and accessible from any device.</p>
+    <div class="setup-input-row">
+      <input class="setup-url-input" id="scriptUrlInput" placeholder="https://script.google.com/macros/s/AKfy.../exec" value="${SCRIPT_URL}"/>
+      <button class="setup-save-btn" onclick="saveScriptUrl()">CONNECT</button>
+    </div>
+  `;
+  const mainArea = document.getElementById('mainArea');
+  mainArea.insertBefore(banner, mainArea.firstChild);
+}
+
+function saveScriptUrl() {
+  const url = document.getElementById('scriptUrlInput').value.trim();
+  if (!url.startsWith('https://script.google.com')) {
+    alert('Please paste a valid Apps Script URL (starts with https://script.google.com)');
+    return;
+  }
+  SCRIPT_URL = url;
+  localStorage.setItem('nifty_script_url', url);
+  document.getElementById('setupBanner')?.remove();
+  initApp();
+}
+
+// ── LOADING OVERLAY ───────────────────────────────────────────────────────────
+function showLoading(msg) {
+  document.getElementById('loadingMsg').textContent = msg || 'Loading...';
+  document.getElementById('loadingOverlay').classList.add('visible');
+}
+function hideLoading() {
+  document.getElementById('loadingOverlay').classList.remove('visible');
+}
+
+// ── SIDEBAR ───────────────────────────────────────────────────────────────────
+function renderSidebar() {
+  const el = document.getElementById('phaseList');
+  el.innerHTML = '';
+  state.phases.forEach(phase => {
+    const btn = document.createElement('button');
+    btn.className = 'phase-btn' + (phase.id === state.activePhaseId ? ' active' : '');
+    const dotClass = phase.bias === 'BULLISH' ? 'dot-bull' : phase.bias === 'BEARISH' ? 'dot-bear' : 'dot-side';
+    const tagClass = phase.bias === 'BULLISH' ? 'tag-bull' : phase.bias === 'BEARISH' ? 'tag-bear' : 'tag-side';
+    btn.innerHTML = `
+      <div class="phase-dot ${dotClass}"></div>
+      <div class="phase-info">
+        <div class="phase-name">${phase.name}</div>
+        <div class="phase-dates">${phase.dates}</div>
+      </div>
+      <span class="phase-tag ${tagClass}">${phase.bias.slice(0,4)}</span>
+    `;
+    btn.onclick = () => selectPhase(phase.id);
+    el.appendChild(btn);
+  });
+}
+
+// ── SELECT PHASE ──────────────────────────────────────────────────────────────
+function selectPhase(id) {
+  state.activePhaseId = id;
+  save();
+  renderSidebar();
+  renderMain();
+}
+
+// ── MAIN AREA ─────────────────────────────────────────────────────────────────
+function renderMain() {
+  const phase = state.phases.find(p => p.id === state.activePhaseId);
+  if (!phase) return;
+
+  const badgeClass = phase.bias === 'BULLISH' ? 'badge-bull' : phase.bias === 'BEARISH' ? 'badge-bear' : 'badge-side';
+  const arrow = phase.bias === 'BULLISH' ? '▲' : phase.bias === 'BEARISH' ? '▼' : '—';
+
+  const total = phase.days.length;
+  const wins = phase.days.filter(d => d.tradeSuccess === 'yes').length;
+  const losses = phase.days.filter(d => d.tradeSuccess === 'no').length;
+  const winRate = total > 0 ? Math.round((wins / (wins + losses || 1)) * 100) : '—';
+
+  let html = `
+    <div class="main-header">
+      <div class="phase-title-wrap">
+        <div class="phase-eyebrow">${phase.dates}</div>
+        <div class="phase-main-title">${phase.name}</div>
+        <div class="phase-badge ${badgeClass}">${arrow} ${phase.bias}</div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;">
+        <button class="export-btn" onclick="exportPhase('${phase.id}')">↓ EXPORT JSON</button>
+        ${phase.days.length > 0 ? `<button class="slideshow-launch-btn" onclick="openSlideshow('${phase.id}')">▶ Slideshow</button>` : ''}
+        <button class="add-day-btn" onclick="addDay('${phase.id}')">+ Log Day</button>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Days Logged</div>
+        <div class="stat-value">${total}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Wins</div>
+        <div class="stat-value green">${wins}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Losses</div>
+        <div class="stat-value red">${losses}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Win Rate</div>
+        <div class="stat-value">${winRate}${typeof winRate === 'number' ? '%' : ''}</div>
+      </div>
+    </div>
+    <div class="days-list" id="daysList">
+  `;
+
+  if (phase.days.length === 0) {
+    html += `
+      <div class="empty-state">
+        <div class="empty-icon">📅</div>
+        <div class="empty-title">No days logged yet</div>
+        <div class="empty-sub">Click "+ Log Day" to add your first trading day entry.</div>
+      </div>
+    `;
+  } else {
+    phase.days.forEach(day => {
+      html += renderDayCard(day, phase.id);
+    });
+  }
+
+  html += `</div>`;
+  document.getElementById('mainArea').innerHTML = html;
+}
+
+// ── SRNA FIELD HELPER (SUPPORTED / REJECTED / NA) ────────────────────────────
+function srnaField(phaseId, dayId, field, value, label) {
+  const cls = (v) => value === v ? `active-${v}` : '';
+  return `
+    <div class="field-group">
+      <div class="field-label">${label}</div>
+      <div class="radio-row">
+        <div class="radio-pill ${cls('supported')}" onclick="updateRadio('${phaseId}','${dayId}','${field}','supported',this,['active-supported','active-rejected','active-na'])">✓ SUPPORTED</div>
+        <div class="radio-pill ${cls('rejected')}"  onclick="updateRadio('${phaseId}','${dayId}','${field}','rejected', this,['active-supported','active-rejected','active-na'])">✕ REJECTED</div>
+        <div class="radio-pill ${cls('na')}"        onclick="updateRadio('${phaseId}','${dayId}','${field}','na',       this,['active-supported','active-rejected','active-na'])">— NA</div>
+      </div>
+    </div>
+  `;
+}
+
+// ── DAY CARD ──────────────────────────────────────────────────────────────────
+function renderDayCard(day, phaseId) {
+  const scClass = day.scenario === 'up' ? 'sc-up' : day.scenario === 'down' ? 'sc-down' : day.scenario === 'closeup' ? 'sc-closeup' : 'sc-none';
+  const scLabel = day.scenario === 'up' ? '▲ UP' : day.scenario === 'down' ? '▼ DOWN' : day.scenario === 'closeup' ? '≈ CLOSEUP' : '— ?';
+  const ocClass = day.tradeSuccess === 'yes' ? 'oc-yes' : day.tradeSuccess === 'no' ? 'oc-no' : 'oc-none';
+  const ocLabel = day.tradeSuccess === 'yes' ? '✓ WIN' : day.tradeSuccess === 'no' ? '✕ LOSS' : '— ?';
+
+  const imgs = day.images || [];
+  // images are now { id, url } objects when loaded from Sheets, or { id, url } after upload
+  // Support both formats gracefully
+  const imgHtml = imgs.map((img, i) => {
+    // Use localUrl (base64) if available for immediate display; else proxy URL
+    const src   = (typeof img === 'object' && img.localUrl) ? img.localUrl
+                : (typeof img === 'object' ? img.url : img);
+    const imgId = typeof img === 'object' ? img.id : ('img_local_' + i);
+    return `
+    <div class="image-wrap">
+      <img class="image-thumb" src="${src}" alt="Chart"
+           onclick="openLightbox('${day.id}',${i},'${phaseId}')"
+           onerror="loadProxyImg(this,'${typeof img === 'object' ? img.url : src}')"/>
+      <button class="image-remove" onclick="removeImage('${phaseId}','${day.id}','${imgId}')">✕</button>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="day-card" id="card_${day.id}">
+      <div class="day-card-header" onclick="toggleCard('${day.id}')">
+        <div class="day-date">${day.date || '—'}</div>
+        <span class="day-scenario ${scClass}">${scLabel}</span>
+        <span class="day-trend">${day.prevTrend ? (day.prevTrend.toUpperCase() + ' TREND') : ''}</span>
+        <span class="day-outcome ${ocClass}" style="margin-left:auto">${ocLabel}</span>
+        <button class="day-delete-btn" onclick="deleteDay(event,'${phaseId}','${day.id}')">🗑</button>
+        <span class="day-chevron">▼</span>
+      </div>
+      <div class="day-body">
+        <div class="fields-grid">
+
+          <div class="field-group">
+            <div class="field-label">Date</div>
+            <input class="field-input" value="${day.date||''}" onchange="updateField('${phaseId}','${day.id}','date',this.value)" placeholder="e.g. 31 Dec 2024"/>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">Entry Time</div>
+            <input class="field-input" value="${day.time||''}" onchange="updateField('${phaseId}','${day.id}','time',this.value)" placeholder="09:35"/>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">Scenario (9:15 vs 20 EMA)</div>
+            <div class="radio-row">
+              <div class="radio-pill ${day.scenario==='up'?'active-up':''}" onclick="updateRadio('${phaseId}','${day.id}','scenario','up',this,['active-up','active-down','active-closeup'])">▲ UP</div>
+              <div class="radio-pill ${day.scenario==='down'?'active-down':''}" onclick="updateRadio('${phaseId}','${day.id}','scenario','down',this,['active-up','active-down','active-closeup'])">▼ DOWN</div>
+              <div class="radio-pill ${day.scenario==='closeup'?'active-closeup':''}" onclick="updateRadio('${phaseId}','${day.id}','scenario','closeup',this,['active-up','active-down','active-closeup'])">≈ CLOSEUP</div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">Prev Day Trend (2–3:30 PM)</div>
+            <div class="radio-row">
+              <div class="radio-pill ${day.prevTrend==='bull'?'active-bull':''}" onclick="updateRadio('${phaseId}','${day.id}','prevTrend','bull',this,['active-bull','active-bear','active-neutral'])">▲ BULL</div>
+              <div class="radio-pill ${day.prevTrend==='bear'?'active-bear':''}" onclick="updateRadio('${phaseId}','${day.id}','prevTrend','bear',this,['active-bull','active-bear','active-neutral'])">▼ BEAR</div>
+              <div class="radio-pill ${day.prevTrend==='neutral'?'active-neutral':''}" onclick="updateRadio('${phaseId}','${day.id}','prevTrend','neutral',this,['active-bull','active-bear','active-neutral'])">— NEUTRAL</div>
+            </div>
+          </div>
+
+          ${srnaField(phaseId, day.id, 'niftyEMA',    day.niftyEMA,    'Nifty 20 EMA')}
+          ${srnaField(phaseId, day.id, 'niftyFutEMA', day.niftyFutEMA, 'Nifty Fut 20 EMA')}
+          ${srnaField(phaseId, day.id, 'bnfEMA',      day.bnfEMA,      'BNF 20 EMA')}
+          ${srnaField(phaseId, day.id, 'bnfFutEMA',   day.bnfFutEMA,   'BNF Fut 20 EMA')}
+          ${srnaField(phaseId, day.id, 'niftyVwap',   day.niftyVwap,   'Nifty VWAP')}
+          ${srnaField(phaseId, day.id, 'niftyFutVwap',day.niftyFutVwap,'Nifty Fut VWAP')}
+          ${srnaField(phaseId, day.id, 'bnfVwap',     day.bnfVwap,     'BNF VWAP')}
+          ${srnaField(phaseId, day.id, 'bnfFutVwap',  day.bnfFutVwap,  'BNF Fut VWAP')}
+
+          <div class="field-group">
+            <div class="field-label">Special Case</div>
+            <div class="radio-row">
+              <div class="radio-pill ${day.special==='bull-trap'?'active-bull-trap':''}" onclick="updateRadio('${phaseId}','${day.id}','special','bull-trap',this,['active-bull-trap','active-bear-trap','active-none'])">⚠ BULL TRAP</div>
+              <div class="radio-pill ${day.special==='bear-trap'?'active-bear-trap':''}" onclick="updateRadio('${phaseId}','${day.id}','special','bear-trap',this,['active-bull-trap','active-bear-trap','active-none'])">⚠ BEAR TRAP</div>
+              <div class="radio-pill ${day.special==='none'?'active-none':''}" onclick="updateRadio('${phaseId}','${day.id}','special','none',this,['active-bull-trap','active-bear-trap','active-none'])">✓ NONE</div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label">Trade Successful?</div>
+            <div class="radio-row">
+              <div class="radio-pill ${day.tradeSuccess==='yes'?'active-yes':''}" onclick="updateRadio('${phaseId}','${day.id}','tradeSuccess','yes',this,['active-yes','active-no'])">✓ YES</div>
+              <div class="radio-pill ${day.tradeSuccess==='no'?'active-no':''}" onclick="updateRadio('${phaseId}','${day.id}','tradeSuccess','no',this,['active-yes','active-no'])">✕ NO</div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="field-group" style="margin-bottom:16px">
+          <div class="field-label">Other Reason / Notes</div>
+          <textarea class="field-textarea" onchange="updateField('${phaseId}','${day.id}','notes',this.value)" placeholder="9:15 AM candle high resistance, gap up/down, any special observation...">${day.notes||''}</textarea>
+        </div>
+
+        <div class="image-section">
+          <div class="image-section-label">📸 Chart Screenshots</div>
+          <div class="image-grid">
+            ${imgHtml}
+            <label class="image-add-btn">
+              <span style="font-size:22px">+</span>
+              <span>Add Chart</span>
+              <input type="file" accept="image/*" multiple style="display:none" onchange="addImages('${phaseId}','${day.id}',this)"/>
+            </label>
+            <div class="paste-zone" data-phase="${phaseId}" data-day="${day.id}" tabindex="0"
+                 onclick="this.focus()" title="Click here then Ctrl+V to paste screenshot">
+              <span style="font-size:20px">📋</span>
+              <span>Click &amp; Ctrl+V</span>
+              <span style="font-size:10px;opacity:0.6">paste screenshot</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  `;
+}
+
+// ── TOGGLE CARD ───────────────────────────────────────────────────────────────
+function toggleCard(dayId) {
+  document.getElementById('card_' + dayId).classList.toggle('open');
+}
+
+// ── ADD DAY ───────────────────────────────────────────────────────────────────
+function addDay(phaseId) {
+  const phase = state.phases.find(p => p.id === phaseId);
+  const day = {
+    id: 'day_' + Date.now(),
+    date: '', time: '', scenario: '', prevTrend: '',
+    niftyEMA: '', niftyFutEMA: '', bnfEMA: '', bnfFutEMA: '',
+    niftyVwap: '', niftyFutVwap: '', bnfVwap: '', bnfFutVwap: '',
+    special: '', tradeSuccess: '', notes: '', images: []
+  };
+  phase.days.unshift(day);
+  save();
+  renderMain();
+  // Open the new card
+  setTimeout(() => {
+    const card = document.getElementById('card_' + day.id);
+    if (card) card.classList.add('open');
+  }, 50);
+}
+
+// ── DELETE DAY ────────────────────────────────────────────────────────────────
+function deleteDay(e, phaseId, dayId) {
+  e.stopPropagation();
+  if (!confirm('Delete this day entry?')) return;
+  const phase = state.phases.find(p => p.id === phaseId);
+  phase.days = phase.days.filter(d => d.id !== dayId);
+  save();
+  renderMain();
+}
+
+// ── UPDATE FIELD ──────────────────────────────────────────────────────────────
+function updateField(phaseId, dayId, field, value) {
+  const phase = state.phases.find(p => p.id === phaseId);
+  const day = phase.days.find(d => d.id === dayId);
+  day[field] = value;
+  save();
+  // Re-render just the header
+  refreshCardHeader(phase, day);
+}
+
+function updateRadio(phaseId, dayId, field, value, el, removeClass) {
+  const siblings = el.parentElement.querySelectorAll('.radio-pill');
+  siblings.forEach(s => {
+    removeClass.forEach(c => s.classList.remove(c));
+  });
+  // add active class based on value
+  const cls = 'active-' + value;
+  el.classList.add(cls);
+
+  const phase = state.phases.find(p => p.id === phaseId);
+  const day = phase.days.find(d => d.id === dayId);
+  day[field] = value;
+  save();
+  refreshCardHeader(phase, day);
+}
+
+function refreshCardHeader(phase, day) {
+  // Update stats row
+  const total = phase.days.length;
+  const wins  = phase.days.filter(d => d.tradeSuccess === 'yes').length;
+  const losses= phase.days.filter(d => d.tradeSuccess === 'no').length;
+  const winRate = total > 0 ? Math.round((wins / (wins + losses || 1)) * 100) : '—';
+  const els = document.querySelectorAll('.stat-value');
+  if (els[0]) els[0].textContent = total;
+  if (els[1]) els[1].textContent = wins;
+  if (els[2]) els[2].textContent = losses;
+  if (els[3]) els[3].textContent = winRate + (typeof winRate === 'number' ? '%' : '');
+}
+
+// ── IMAGES (Google Drive backed) ──────────────────────────────────────────────
+async function uploadImageToDrive(phaseId, dayId, base64DataUrl, mimeType) {
+  if (!SCRIPT_URL) {
+    return { id: 'local_' + Date.now(), url: base64DataUrl };
+  }
+  // Get phase + day info for descriptive filename
+  const phase = state.phases.find(p => p.id === phaseId);
+  const day   = phase ? phase.days.find(d => d.id === dayId) : null;
+  const phaseName = phase ? phase.name  : '';
+  const phaseBias = phase ? phase.bias  : '';
+  const dayDate   = day   ? (day.date || '') : '';
+
+  setSyncStatus('syncing', 'Uploading image...');
+  try {
+    const rawBase64 = base64DataUrl.replace(/^data:[^;]+;base64,/, '');
+    const mime = mimeType || 'image/png';
+    const formData = new URLSearchParams();
+    formData.append('action',    'addImage');
+    formData.append('phaseId',   phaseId);
+    formData.append('dayId',     dayId);
+    formData.append('imageData', rawBase64);
+    formData.append('mimeType',  mime);
+    formData.append('phaseName', phaseName);
+    formData.append('phaseBias', phaseBias);
+    formData.append('dayDate',   dayDate);
+    const res    = await fetch(SCRIPT_URL, {
+      method:   'POST',
+      redirect: 'follow',
+      headers:  { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body:     formData.toString()
+    });
+    const text   = await res.text();
+    const result = JSON.parse(text);
+    if (result.error) throw new Error(result.error);
+    setSyncStatus('synced', 'Image saved ✓');
+    // Store both proxyUrl (for loading via script) and base64 (for immediate display)
+    return { id: result.imageId, url: result.proxyUrl, localUrl: base64DataUrl };
+  } catch(e) {
+    console.error('Image upload error:', e);
+    setSyncStatus('error', 'Upload failed — using local');
+    return { id: 'local_' + Date.now(), url: base64DataUrl, localUrl: base64DataUrl };
+  }
+}
+
+function addImages(phaseId, dayId, input) {
+  const phase = state.phases.find(p => p.id === phaseId);
+  const day   = phase.days.find(d => d.id === dayId);
+  const files = Array.from(input.files);
+  let done = 0;
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = async e => {
+      showLoading('Uploading chart to Google Drive...');
+      const imgObj = await uploadImageToDrive(phaseId, dayId, e.target.result, file.type);
+      day.images.push(imgObj);
+      done++;
+      hideLoading();
+      if (done === files.length) {
+        save();
+        renderMain();
+        setTimeout(() => { document.getElementById('card_'+dayId)?.classList.add('open'); }, 50);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ── PASTE IMAGE ───────────────────────────────────────────────────────────────
+function pasteImageToDay(phaseId, dayId, file) {
+  const reader = new FileReader();
+  reader.onload = async e => {
+    const zone = document.querySelector(`.paste-zone[data-day="${dayId}"]`);
+    if (zone) zone.classList.add('flash');
+    showLoading('Uploading chart to Google Drive...');
+    const phase  = state.phases.find(p => p.id === phaseId);
+    const day    = phase.days.find(d => d.id === dayId);
+    const imgObj = await uploadImageToDrive(phaseId, dayId, e.target.result, file.type);
+    day.images.push(imgObj);
+    hideLoading();
+    save();
+    renderMain();
+    setTimeout(() => { document.getElementById('card_'+dayId)?.classList.add('open'); }, 50);
+  };
+  reader.readAsDataURL(file);
+}
+
+// Global paste listener
+document.addEventListener('paste', function(e) {
+  const focused = document.activeElement;
+  if (!focused || !focused.classList.contains('paste-zone')) return;
+  const phaseId = focused.dataset.phase;
+  const dayId   = focused.dataset.day;
+  const items   = Array.from(e.clipboardData.items || []);
+  const imgItem = items.find(i => i.type.startsWith('image/'));
+  if (!imgItem) return;
+  e.preventDefault();
+  pasteImageToDay(phaseId, dayId, imgItem.getAsFile());
+});
+
+async function removeImage(phaseId, dayId, imageId) {
+  const phase = state.phases.find(p => p.id === phaseId);
+  const day   = phase.days.find(d => d.id === dayId);
+  if (SCRIPT_URL && !imageId.startsWith('local_')) {
+    setSyncStatus('syncing', 'Deleting...');
+    try {
+      await apiPost({ action: 'deleteImage', phaseId, dayId, imageId });
+      setSyncStatus('synced', 'Deleted ✓');
+    } catch(e) { setSyncStatus('error', 'Delete failed'); }
+  }
+  day.images = day.images.filter(img => {
+    const id = typeof img === 'object' ? img.id : img;
+    return id !== imageId;
+  });
+  save();
+  renderMain();
+  setTimeout(() => { document.getElementById('card_'+dayId)?.classList.add('open'); }, 50);
+}
+
+// ── LIGHTBOX ──────────────────────────────────────────────────────────────────
+function openLightbox(dayId, imgIdx, phaseId) {
+  event.stopPropagation();
+  const phase = state.phases.find(p => p.id === phaseId);
+  const day   = phase.days.find(d => d.id === dayId);
+  const img   = day.images[imgIdx];
+  const lb    = document.getElementById('lightboxImg');
+  lb.src      = '';
+  document.getElementById('lightbox').classList.add('open');
+  resolveImgSrc(img).then(src => { lb.src = src; });
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+}
+
+// ── ADD PHASE MODAL ───────────────────────────────────────────────────────────
+function openAddPhaseModal() {
+  modalBias = '';
+  document.getElementById('mPhaseName').value = '';
+  document.getElementById('mPhaseDates').value = '';
+  document.getElementById('mPhaseNotes').value = '';
+  document.querySelectorAll('#mPhaseBias .radio-pill').forEach(p => {
+    p.classList.remove('active-bull','active-bear','active-neutral');
+  });
+  document.getElementById('phaseModal').classList.add('open');
+}
+
+function closePhaseModal() {
+  document.getElementById('phaseModal').classList.remove('open');
+}
+
+function selectModalBias(val, el) {
+  modalBias = val;
+  document.querySelectorAll('#mPhaseBias .radio-pill').forEach(p => {
+    p.classList.remove('active-bull','active-bear','active-neutral');
+  });
+  const cls = val === 'BULLISH' ? 'active-bull' : val === 'BEARISH' ? 'active-bear' : 'active-neutral';
+  el.classList.add(cls);
+}
+
+function savePhase() {
+  const name  = document.getElementById('mPhaseName').value.trim();
+  const dates = document.getElementById('mPhaseDates').value.trim();
+  const notes = document.getElementById('mPhaseNotes').value.trim();
+  if (!name) { alert('Please enter a phase name.'); return; }
+  const phase = {
+    id: 'phase_' + Date.now(),
+    name, dates,
+    bias: modalBias || 'BULLISH',
+    notes, days: []
+  };
+  state.phases.push(phase);
+  save();
+  closePhaseModal();
+  renderSidebar();
+  selectPhase(phase.id);
+}
+
+// ── EXPORT ───────────────────────────────────────────────────────────────────
+function exportPhase(phaseId) {
+  const phase = state.phases.find(p => p.id === phaseId);
+  // Export without images for size
+  const exportData = { ...phase, days: phase.days.map(d => ({ ...d, images: d.images.map((_,i)=>'[image_'+i+']') })) };
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = phase.name.replace(' ','_') + '_backtest.json';
+  a.click();
+}
+
+// ── SLIDESHOW ─────────────────────────────────────────────────────────────────
+let ss = { phaseId: null, days: [], idx: 0, imgIdx: 0 };
+
+function openSlideshow(phaseId) {
+  const phase = state.phases.find(p => p.id === phaseId);
+  if (!phase || phase.days.length === 0) return;
+  ss.phaseId = phaseId;
+  ss.days = [...phase.days].reverse(); // chronological order
+  ss.idx = 0;
+  ss.imgIdx = 0;
+  document.getElementById('slideshowOverlay').classList.add('open');
+  renderSlide();
+}
+
+function closeSlideshow() {
+  document.getElementById('slideshowOverlay').classList.remove('open');
+}
+
+function ssNavigate(dir) {
+  ss.idx = Math.max(0, Math.min(ss.days.length - 1, ss.idx + dir));
+  ss.imgIdx = 0;
+  renderSlide();
+}
+
+function ssSelectImg(idx) {
+  ss.imgIdx = idx;
+  renderSlideImage();
+}
+
+function renderSlide() {
+  const phase = state.phases.find(p => p.id === ss.phaseId);
+  const day   = ss.days[ss.idx];
+  const total = ss.days.length;
+  const num   = ss.idx + 1;
+
+  // Top bar
+  document.getElementById('ss-phase-label').textContent = phase.name + ' · ' + phase.dates + ' · ' + phase.bias;
+  document.getElementById('ss-day-label').textContent   = day.date || '(No date)';
+  document.getElementById('ss-counter').textContent     = num + ' / ' + total;
+  document.getElementById('ss-progress-fill').style.width = (num / total * 100) + '%';
+
+  // Nav buttons
+  document.getElementById('ss-prev-btn').disabled = ss.idx === 0;
+  document.getElementById('ss-next-btn').disabled = ss.idx === total - 1;
+
+  // Params panel
+  const phaseBiasClass = phase.bias === 'BULLISH' ? 'ss-badge-bull' : phase.bias === 'BEARISH' ? 'ss-badge-bear' : 'ss-badge-neutral';
+  const scClass = day.scenario === 'up' ? 'ss-badge-up' : day.scenario === 'down' ? 'ss-badge-down' : day.scenario === 'closeup' ? 'ss-badge-closeup' : 'ss-badge-none';
+  const scLabel = day.scenario === 'up' ? '▲ UP' : day.scenario === 'down' ? '▼ DOWN' : day.scenario === 'closeup' ? '≈ CLOSEUP' : '—';
+  const trendClass = day.prevTrend === 'bull' ? 'ss-badge-bull' : day.prevTrend === 'bear' ? 'ss-badge-bear' : day.prevTrend === 'neutral' ? 'ss-badge-neutral' : 'ss-badge-none';
+  const trendLabel = day.prevTrend === 'bull' ? '▲ BULLISH' : day.prevTrend === 'bear' ? '▼ BEARISH' : day.prevTrend === 'neutral' ? '— NEUTRAL' : '—';
+  const ocClass = day.tradeSuccess === 'yes' ? 'ss-badge-win' : day.tradeSuccess === 'no' ? 'ss-badge-loss' : 'ss-badge-none';
+  const ocLabel = day.tradeSuccess === 'yes' ? '✓ WIN' : day.tradeSuccess === 'no' ? '✕ LOSS' : '—';
+  const spClass = day.special === 'bull-trap' ? 'ss-badge-trap' : day.special === 'bear-trap' ? 'ss-badge-trap' : 'ss-badge-none';
+  const spLabel = day.special === 'bull-trap' ? '⚠ BULL TRAP' : day.special === 'bear-trap' ? '⚠ BEAR TRAP' : day.special === 'none' ? '✓ NONE' : '—';
+
+  const pvClass = v => v === 'supported' ? 'ss-pv-supported' : v === 'rejected' ? 'ss-pv-rejected' : 'ss-pv-na';
+  const pvLabel = v => v === 'supported' ? '✓ SUP' : v === 'rejected' ? '✕ REJ' : v === 'na' ? '— NA' : '—';
+
+  document.getElementById('ss-params').innerHTML = `
+    <div>
+      <div class="ss-section-title">Overview</div>
+      <div class="ss-badge-row">
+        <span class="ss-badge ${phaseBiasClass}">${phase.bias}</span>
+        <span class="ss-badge ${scClass}">${scLabel}</span>
+        <span class="ss-badge ${trendClass}">${trendLabel} PREV</span>
+        <span class="ss-badge ${ocClass}">${ocLabel}</span>
+        ${day.time ? `<span class="ss-badge ss-badge-none">⏱ ${day.time}</span>` : ''}
+        <span class="ss-badge ${spClass}">${spLabel}</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="ss-section-title">EMA Levels</div>
+      <div class="ss-param-grid">
+        <div class="ss-param-item">
+          <div class="ss-param-label">Nifty 20 EMA</div>
+          <div class="ss-param-val ${pvClass(day.niftyEMA)}">${pvLabel(day.niftyEMA)}</div>
+        </div>
+        <div class="ss-param-item">
+          <div class="ss-param-label">Nifty Fut 20 EMA</div>
+          <div class="ss-param-val ${pvClass(day.niftyFutEMA)}">${pvLabel(day.niftyFutEMA)}</div>
+        </div>
+        <div class="ss-param-item">
+          <div class="ss-param-label">BNF 20 EMA</div>
+          <div class="ss-param-val ${pvClass(day.bnfEMA)}">${pvLabel(day.bnfEMA)}</div>
+        </div>
+        <div class="ss-param-item">
+          <div class="ss-param-label">BNF Fut 20 EMA</div>
+          <div class="ss-param-val ${pvClass(day.bnfFutEMA)}">${pvLabel(day.bnfFutEMA)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="ss-section-title">VWAP Levels</div>
+      <div class="ss-param-grid">
+        <div class="ss-param-item">
+          <div class="ss-param-label">Nifty VWAP</div>
+          <div class="ss-param-val ${pvClass(day.niftyVwap)}">${pvLabel(day.niftyVwap)}</div>
+        </div>
+        <div class="ss-param-item">
+          <div class="ss-param-label">Nifty Fut VWAP</div>
+          <div class="ss-param-val ${pvClass(day.niftyFutVwap)}">${pvLabel(day.niftyFutVwap)}</div>
+        </div>
+        <div class="ss-param-item">
+          <div class="ss-param-label">BNF VWAP</div>
+          <div class="ss-param-val ${pvClass(day.bnfVwap)}">${pvLabel(day.bnfVwap)}</div>
+        </div>
+        <div class="ss-param-item">
+          <div class="ss-param-label">BNF Fut VWAP</div>
+          <div class="ss-param-val ${pvClass(day.bnfFutVwap)}">${pvLabel(day.bnfFutVwap)}</div>
+        </div>
+      </div>
+    </div>
+
+    ${day.notes ? `
+    <div>
+      <div class="ss-section-title">Notes</div>
+      <div class="ss-notes-box">${day.notes}</div>
+    </div>` : ''}
+  `;
+
+  renderSlideImage();
+}
+
+// Load proxy image when direct src fails (e.g. after page reload, no localUrl)
+function loadProxyImg(imgEl, proxyUrl) {
+  if (!proxyUrl || proxyUrl.startsWith('data:')) return;
+  fetch(proxyUrl, { redirect: 'follow' })
+    .then(r => r.text())
+    .then(text => { if (text.startsWith('data:')) imgEl.src = text; })
+    .catch(e => console.warn('Proxy load failed', e));
+}
+
+// Resolve image src: if proxyUrl, fetch it and return data URL; else use directly
+async function resolveImgSrc(img) {
+  const url = typeof img === 'object' ? img.url : img;
+  // If we have a cached local base64 (just uploaded), use it immediately
+  if (typeof img === 'object' && img.localUrl) return img.localUrl;
+  // If it's already a data URL or local file, use directly
+  if (!url || url.startsWith('data:') || url.startsWith('blob:')) return url;
+  // Proxy URL — fetch text response (script returns "data:image/...;base64,...")
+  try {
+    const res  = await fetch(url, { redirect: 'follow' });
+    const text = await res.text();
+    if (text.startsWith('data:')) {
+      // Cache it back on the object so we don't re-fetch
+      if (typeof img === 'object') img.localUrl = text;
+      return text;
+    }
+    return url;
+  } catch(e) {
+    console.warn('Image load failed:', e);
+    return url;
+  }
+}
+
+function renderSlideImage() {
+  const day  = ss.days[ss.idx];
+  const imgs = day.images || [];
+  const imgMain   = document.getElementById('ss-img-main');
+  const thumbStrip = document.getElementById('ss-thumb-strip');
+
+  if (imgs.length === 0) {
+    imgMain.innerHTML = `<div class="ss-no-image"><div class="ss-no-image-icon">📷</div><div>No chart attached for this day</div></div>`;
+    thumbStrip.innerHTML = '';
+    thumbStrip.style.display = 'none';
+    return;
+  }
+
+  thumbStrip.style.display = 'flex';
+  const current = Math.min(ss.imgIdx, imgs.length - 1);
+  ss.imgIdx = current;
+
+  // Show a loading placeholder while fetching
+  imgMain.innerHTML = `<div class="ss-no-image"><div class="loading-spinner" style="width:32px;height:32px;border-width:3px"></div><div style="margin-top:8px;font-family:var(--mono);color:#555;font-size:12px">Loading chart...</div></div>`;
+
+  // Load main image
+  resolveImgSrc(imgs[current]).then(src => {
+    imgMain.innerHTML = `<img src="${src}" alt="Chart" id="ss-main-img" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;box-shadow:0 8px 40px rgba(0,0,0,0.6)"/>`;
+  });
+
+  // Load thumbnails
+  thumbStrip.innerHTML = imgs.map((img, i) => {
+    const isLocal = typeof img === 'object' && img.localUrl;
+    const src     = isLocal ? img.localUrl : (typeof img === 'object' ? img.url : img);
+    return `<img class="ss-thumb ${i === current ? 'active' : ''}" src="${src}" onclick="ssSelectImg(${i})" alt="Chart ${i+1}" onerror="this.style.opacity='0.2'"/>`;
+  }).join('');
+}
+
+// Keyboard navigation
+document.addEventListener('keydown', function(e) {
+  if (!document.getElementById('slideshowOverlay').classList.contains('open')) return;
+  if (e.key === 'ArrowRight') ssNavigate(1);
+  if (e.key === 'ArrowLeft')  ssNavigate(-1);
+  if (e.key === 'Escape')     closeSlideshow();
+  // Navigate images with up/down
+  const day = ss.days[ss.idx];
+  const imgs = day ? (day.images || []) : [];
+  if (e.key === 'ArrowUp'   && imgs.length > 1) { ss.imgIdx = Math.max(0, ss.imgIdx - 1); renderSlideImage(); }
+  if (e.key === 'ArrowDown' && imgs.length > 1) { ss.imgIdx = Math.min(imgs.length - 1, ss.imgIdx + 1); renderSlideImage(); }
+});
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+async function initApp() {
+  await load();
+  renderSidebar();
+  if (state.activePhaseId) {
+    renderMain();
+  } else {
+    // Show setup banner in main area if not configured
+    if (!SCRIPT_URL) {
+      document.getElementById('mainArea').innerHTML = `
+        <div class="setup-banner" id="setupBanner">
+          <h3>⚡ Step 1 of 2 — Connect to Google Sheets</h3>
+          <p>
+            1. Go to <strong style="color:var(--accent)">script.google.com</strong> → New Project<br>
+            2. Paste the <strong style="color:var(--accent)">Code.gs</strong> file contents<br>
+            3. Add your Google Sheet ID in the script (line 9)<br>
+            4. Click <strong style="color:var(--accent)">Deploy → New Deployment → Web App</strong><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;• Execute as: <em>Me</em> &nbsp;|&nbsp; Who has access: <em>Anyone</em><br>
+            5. Copy the Web App URL and paste it below
+          </p>
+          <div class="setup-input-row">
+            <input class="setup-url-input" id="scriptUrlInput" placeholder="https://script.google.com/macros/s/AKfy.../exec"/>
+            <button class="setup-save-btn" onclick="saveScriptUrl()">CONNECT</button>
+          </div>
+        </div>
+        <div style="text-align:center;padding:40px 20px;color:var(--text-dim);font-family:var(--mono);font-size:13px;">
+          Once connected, select a phase from the sidebar to begin logging.
+        </div>
+      `;
+    }
+  }
+}
+
+initApp();
+</script>
+</body>
+</html>
